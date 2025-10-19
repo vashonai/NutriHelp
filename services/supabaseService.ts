@@ -60,6 +60,15 @@ class SupabaseService {
   private currentUserId: string | null = null;
 
   constructor() {
+    // Validate Supabase configuration
+    if (!API_KEYS.SUPABASE_URL) {
+      throw new Error('Supabase URL is required. Please check your configuration.');
+    }
+    if (!API_KEYS.SUPABASE_ANON_KEY) {
+      throw new Error('Supabase Anon Key is required. Please check your configuration.');
+    }
+    
+    console.log('Initializing Supabase with URL:', API_KEYS.SUPABASE_URL);
     this.supabase = createClient(API_KEYS.SUPABASE_URL, API_KEYS.SUPABASE_ANON_KEY);
     
     // Initialize with anonymous authentication
