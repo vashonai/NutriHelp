@@ -26,23 +26,25 @@ chmod +x scripts/clean-history.sh
 ```
 
 ### 2. Create Environment File
-Create a `.env` file in the project root with your actual API keys:
+You'll need to create a `.env` file manually with your actual API keys. Here's the format:
 
 ```bash
 # Google Cloud Vision API
 GOOGLE_VISION_API_KEY=your_google_vision_api_key_here
 
 # Nutritionix API
-NUTRITIONIX_APP_ID=36da032f
+NUTRITIONIX_APP_ID=your_nutritionix_app_id_here
 NUTRITIONIX_API_KEY=your_nutritionix_api_key_here
 
 # Supabase Configuration
-SUPABASE_URL=https://omkvqlfpzqoauakzhjcc.supabase.co
+SUPABASE_URL=your_supabase_url_here
 SUPABASE_ANON_KEY=your_supabase_anon_key_here
 
 # OpenAI API Configuration
 OPENAI_API_KEY=your_openai_api_key_here
 ```
+
+**Note**: You'll need to replace the placeholder values with your actual API keys. The original API keys from your project have been removed from the tracked files for security.
 
 ### 3. Test the Application
 ```bash
