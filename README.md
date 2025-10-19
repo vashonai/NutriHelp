@@ -28,29 +28,53 @@ cd NutriHelp
 npm install
 ```
 
-### 2. API Keys Configuration
+### 2. Environment Variables Setup
+
+Create a `.env` file in the project root with your API keys:
+
+```bash
+# Google Cloud Vision API
+GOOGLE_VISION_API_KEY=your_google_vision_api_key_here
+
+# Nutritionix API
+NUTRITIONIX_APP_ID=your_nutritionix_app_id_here
+NUTRITIONIX_API_KEY=your_nutritionix_api_key_here
+
+# Supabase Configuration
+SUPABASE_URL=your_supabase_url_here
+SUPABASE_ANON_KEY=your_supabase_anon_key_here
+
+# OpenAI API Configuration
+OPENAI_API_KEY=your_openai_api_key_here
+```
+
+**Important**: Never commit the `.env` file to version control. It's already included in `.gitignore`.
+
+### 3. API Keys Configuration
 
 1. **Google Cloud Vision API**:
    - Go to [Google Cloud Console](https://console.cloud.google.com/)
    - Create a new project or select existing
    - Enable the Vision API
    - Create credentials (API Key)
-   - Copy the API key
+   - Copy the API key to your `.env` file
 
 2. **Nutritionix API**:
    - Go to [Nutritionix API](https://www.nutritionix.com/business/api)
    - Sign up for a free account
    - Get your App ID and API Key from the dashboard
+   - Add them to your `.env` file
 
-3. **Firebase**:
-   - Go to [Firebase Console](https://console.firebase.google.com/)
+3. **Supabase**:
+   - Go to [Supabase](https://supabase.com/)
    - Create a new project
-   - Add a web app to your project
-   - Copy the configuration object
+   - Get your project URL and anon key from the settings
+   - Add them to your `.env` file
 
-4. **Update Configuration**:
-   - Open `config/apiKeys.ts`
-   - Replace the placeholder values with your actual API keys
+4. **OpenAI API**:
+   - Go to [OpenAI Platform](https://platform.openai.com/)
+   - Create an account and get your API key
+   - Add it to your `.env` file
 
 ### 3. Run the App
 
