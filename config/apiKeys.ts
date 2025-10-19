@@ -1,22 +1,30 @@
 // API Configuration - Using Environment Variables
 import Constants from 'expo-constants';
+import {
+  GOOGLE_VISION_API_KEY,
+  NUTRITIONIX_APP_ID,
+  NUTRITIONIX_API_KEY,
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY,
+  OPENAI_API_KEY,
+} from '@env';
 
 export const API_KEYS = {
   // Google Cloud Vision API
-  GOOGLE_VISION_API_KEY: process.env.GOOGLE_VISION_API_KEY || Constants.expoConfig?.extra?.googleVisionApiKey || '',
-  GOOGLE_VISION_API_URL: process.env.GOOGLE_VISION_API_URL || 'https://vision.googleapis.com/v1/images:annotate',
-  
+  GOOGLE_VISION_API_KEY: GOOGLE_VISION_API_KEY || Constants.expoConfig?.extra?.googleVisionApiKey || 'your_google_vision_api_key_here',
+  GOOGLE_VISION_API_URL: 'https://vision.googleapis.com/v1/images:annotate',
+
   // Nutritionix API
-  NUTRITIONIX_APP_ID: process.env.NUTRITIONIX_APP_ID || Constants.expoConfig?.extra?.nutritionixAppId || '',
-  NUTRITIONIX_API_KEY: process.env.NUTRITIONIX_API_KEY || Constants.expoConfig?.extra?.nutritionixApiKey || '',
-  NUTRITIONIX_API_URL: process.env.NUTRITIONIX_API_URL || 'https://trackapi.nutritionix.com',
-  
+  NUTRITIONIX_APP_ID: NUTRITIONIX_APP_ID || Constants.expoConfig?.extra?.nutritionixAppId || '36da032f',
+  NUTRITIONIX_API_KEY: NUTRITIONIX_API_KEY || Constants.expoConfig?.extra?.nutritionixApiKey || 'your_nutritionix_api_key_here',
+  NUTRITIONIX_API_URL: 'https://trackapi.nutritionix.com',
+
   // Supabase Configuration
-  SUPABASE_URL: process.env.SUPABASE_URL || Constants.expoConfig?.extra?.supabaseUrl || '',
-  SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY || Constants.expoConfig?.extra?.supabaseAnonKey || '',
-  
+  SUPABASE_URL: SUPABASE_URL || Constants.expoConfig?.extra?.supabaseUrl || 'https://omkvqlfpzqoauakzhjcc.supabase.co',
+  SUPABASE_ANON_KEY: SUPABASE_ANON_KEY || Constants.expoConfig?.extra?.supabaseAnonKey || 'your_supabase_anon_key_here',
+
   // OpenAI API Configuration
-  OPENAI_API_KEY: process.env.OPENAI_API_KEY || Constants.expoConfig?.extra?.openaiApiKey || '',
+  OPENAI_API_KEY: OPENAI_API_KEY || Constants.expoConfig?.extra?.openaiApiKey || 'your_openai_api_key_here',
 };
 
 // API Keys Configuration:
