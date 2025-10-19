@@ -1,214 +1,150 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   SafeAreaView,
   ScrollView,
   StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import {
+  ActivityIndicator,
+  Button,
+  Card,
+  Divider,
+  Surface,
+  Text,
+  useTheme,
+  Avatar,
+  IconButton,
+} from 'react-native-paper';
+import { supabaseService, NutritionEntry } from '../services/supabaseService';
 
 export default function FoodHistoryScreen() {
   const router = useRouter();
+  const theme = useTheme();
+  const [foodEntries, setFoodEntries] = useState<NutritionEntry[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Mock data for demonstration
-  const foodEntries = [
-    {
-      id: 1,
-      name: 'Grilled Chicken Breast',
-      calories: 165,
-      time: '12:30 PM',
-      date: 'Today',
-    },
-    {
-      id: 2,
-      name: 'Mixed Green Salad',
-      calories: 45,
-      time: '1:15 PM',
-      date: 'Today',
-    },
-    {
-      id: 3,
-      name: 'Greek Yogurt',
-      calories: 100,
-      time: '3:00 PM',
-      date: 'Today',
-    },
-  ];
+  useEffect(() => {
+    loadFoodHistory();
+  }, []);
 
-  const renderFoodEntry = (entry: any) => (
-    <View key={entry.id} style={styles.foodCard}>
-      <View style={styles.foodInfo}>
-        <Text style={styles.foodName}>{entry.name}</Text>
-        <Text style={styles.foodTime}>{entry.time} • {entry.date}</Text>
-      </View>
-      <View style={styles.calorieInfo}>
-        <Text style={styles.calorieText}>{entry.calories} cal</Text>
-      </View>
-    </View>
+  const loadFoodHistory = async () => {
+    try {
+      console.log('Loading food history...');
+      const history = await supabaseService.getNutritionHistory(20);
+      setFoodEntries(history);
+      console.log('Loaded', history.length, 'food entries');
+    } catch (error) {
+      console.error('Error loading food history:', error);
+      setFoodEntries([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const formatTime = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleTimeString('en-US', { 
+      hour: 'numeric', 
+      minute: '2-digit',
+      hour12: true 
+    });
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    if (date.toDateString() === today.toDateString()) {
+      return 'Today';
+    } else if (date.toDateString() === yesterday.toDateString()) {
+      return 'Yesterday';
+    } else {
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+  };
+
+  const renderFoodEntry = (entry: NutritionEntry) => (
+    <Card key={entry.id} style={{ marginBottom: 12 }} mode="outlined">
+      <Card.Content>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <Text variant="titleMedium" style={{ fontWeight: '600', marginBottom: 4 }}>
+              {entry.meal.detected_items?.[0] || 'Unknown Food'}
+            </Text>
+            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              {formatTime(entry.created_at)} • {formatDate(entry.created_at)}
+            </Text>
+          </View>
+          <Text variant="titleMedium" style={{ fontWeight: '600', color: theme.colors.primary }}>
+            {Math.round(entry.meal.total_calories)} cal
+          </Text>
+        </View>
+      </Card.Content>
+    </Card>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-      <ScrollView style={styles.scrollView}>
-        <View style={styles.content}>
-          <Text style={styles.title}>My Food History</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <Surface style={{ padding: 20, borderRadius: 16, marginBottom: 16 }} elevation={0}>
+          <Text variant="headlineMedium" style={{ fontWeight: 'bold', color: theme.colors.onSurface }}>
+            My Food History
+          </Text>
+        </Surface>
 
-          {foodEntries.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyStateIcon}>🍽️</Text>
-              <Text style={styles.emptyStateTitle}>No food has been logged yet</Text>
-              <Text style={styles.emptyStateSubtitle}>
-                Start tracking your meals to see your food history here
-              </Text>
-              <TouchableOpacity
-                style={styles.addFoodButton}
-                onPress={() => {
-                  // Navigate to dashboard to use camera
-                  router.push('/(tabs)');
-                }}
-              >
-                <Ionicons name="camera" size={20} color="white" />
-                <Text style={styles.addFoodButtonText}>Scan Your First Meal</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.foodList}>
-              {foodEntries.map(renderFoodEntry)}
-
-              <TouchableOpacity
-                style={styles.addMoreButton}
-                onPress={() => {
-                  // Navigate to dashboard to use camera
-                  router.push('/(tabs)');
-                }}
-              >
-                <Ionicons name="camera" size={20} color="#007AFF" />
-                <Text style={styles.addMoreButtonText}>Scan More Food</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
+        {isLoading ? (
+          <Surface style={{ padding: 60, borderRadius: 16, alignItems: 'center' }} elevation={1}>
+            <ActivityIndicator size="large" animating={true} color={theme.colors.primary} />
+            <Text variant="bodyLarge" style={{ marginTop: 16, color: theme.colors.onSurfaceVariant }}>
+              Loading your food history...
+            </Text>
+          </Surface>
+        ) : foodEntries.length === 0 ? (
+          <Surface style={{ padding: 40, borderRadius: 16, alignItems: 'center' }} elevation={1}>
+            <Text style={{ fontSize: 64, marginBottom: 16 }}>🍽️</Text>
+            <Text variant="titleLarge" style={{ fontWeight: '600', marginBottom: 8, textAlign: 'center' }}>
+              No food has been logged yet
+            </Text>
+            <Text variant="bodyMedium" style={{ 
+              color: theme.colors.onSurfaceVariant, 
+              textAlign: 'center', 
+              lineHeight: 24, 
+              marginBottom: 24 
+            }}>
+              Start tracking your meals to see your food history here
+            </Text>
+            <Button 
+              mode="contained" 
+              icon="camera" 
+              onPress={() => router.push('/(tabs)')}
+              style={{ backgroundColor: theme.colors.primary }}
+            >
+              Scan Your First Meal
+            </Button>
+          </Surface>
+        ) : (
+          <View>
+            {foodEntries.map(renderFoodEntry)}
+            
+            <Card style={{ marginTop: 8 }} mode="outlined" onPress={() => router.push('/(tabs)')}>
+              <Card.Content style={{ padding: 20 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                  <Avatar.Icon size={40} icon="camera" style={{ backgroundColor: theme.colors.primaryContainer, marginRight: 12 }} />
+                  <Text variant="titleMedium" style={{ fontWeight: '600', color: theme.colors.primary }}>
+                    Scan More Food
+                  </Text>
+                </View>
+              </Card.Content>
+            </Card>
+          </View>
+        )}
       </ScrollView>
-
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginBottom: 24,
-  },
-  emptyState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-  },
-  emptyStateIcon: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  emptyStateTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  emptyStateSubtitle: {
-    fontSize: 16,
-    color: '#666666',
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 32,
-  },
-  addFoodButton: {
-    backgroundColor: '#007AFF',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 32,
-    borderRadius: 8,
-  },
-  addFoodButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  foodList: {
-    marginBottom: 20,
-  },
-  foodCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  foodInfo: {
-    flex: 1,
-  },
-  foodName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 4,
-  },
-  foodTime: {
-    fontSize: 14,
-    color: '#666666',
-  },
-  calorieInfo: {
-    alignItems: 'flex-end',
-  },
-  calorieText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#007AFF',
-  },
-  addMoreButton: {
-    backgroundColor: '#ffffff',
-    borderWidth: 2,
-    borderColor: '#007AFF',
-    borderStyle: 'dashed',
-    borderRadius: 12,
-    padding: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  addMoreButtonText: {
-    color: '#007AFF',
-    fontSize: 16,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-});

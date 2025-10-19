@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect } from 'react';
 import {
+    Image,
     Platform,
     SafeAreaView,
     StatusBar,
@@ -9,7 +10,6 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
-import NutriHelpLogo from '../components/NutriHelpLogo';
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -28,7 +28,11 @@ export default function WelcomeScreen() {
       />
       <View style={styles.content}>
         <View style={styles.header}>
-          <NutriHelpLogo size={140} showText={true} />
+          <Image
+            source={require('../assets/images/NutriHelp logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
           <Text style={styles.subtitle}>Your personal health AI coach</Text>
         </View>
 
@@ -55,7 +59,7 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#fff',
   },
   content: {
     flex: 1,
@@ -67,9 +71,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 80,
   },
+  logo: {
+    width: 280,
+    height: 280,
+  },
   subtitle: {
     fontSize: 16,
-    color: '#666666',
+    color: '#666',
     textAlign: 'center',
     lineHeight: 24,
     marginTop: 16,
@@ -88,7 +96,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primaryButtonText: {
-    color: '#ffffff',
+    color: '#fff',
     fontSize: 16,
     fontWeight: '600',
   },

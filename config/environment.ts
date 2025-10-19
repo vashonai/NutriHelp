@@ -1,32 +1,72 @@
-// React Native compatible configuration
-// Note: Environment variables should be configured in your app's build process
-// For development, you can use Expo's environment variables or hardcode values
+// Environment configuration
+import { API_KEYS } from './apiKeys';
 
-export const config = {
-  api: {
-    baseUrl: __DEV__ ? 'http://localhost:3001/api' : 'https://your-production-api.com/api',
-  },
+export interface EnvironmentConfig {
   openai: {
-    // OpenAI configuration is now handled by the backend
-    apiKey: '', // Not needed on frontend
-    model: 'gpt-4',
-    maxTokens: 1500,
+    apiKey: string;
+    model: string;
+    maxTokens: number;
+    temperature: number;
+  };
+  google: {
+    visionApiKey: string;
+  };
+  nutritionix: {
+    appId: string;
+    apiKey: string;
+  };
+  supabase: {
+    url: string;
+    anonKey: string;
+  };
+}
+
+export const config: EnvironmentConfig = {
+  openai: {
+    apiKey: API_KEYS.OPENAI_API_KEY,
+    model: 'gpt-3.5-turbo',
+    maxTokens: 1000,
     temperature: 0.7,
   },
-  app: {
-    name: 'NutriHelp',
-    version: '1.0.0',
+  google: {
+    visionApiKey: API_KEYS.GOOGLE_VISION_API_KEY,
+  },
+  nutritionix: {
+    appId: API_KEYS.NUTRITIONIX_APP_ID,
+    apiKey: API_KEYS.NUTRITIONIX_API_KEY,
+  },
+  supabase: {
+    url: API_KEYS.SUPABASE_URL,
+    anonKey: API_KEYS.SUPABASE_ANON_KEY,
   },
 };
 
-// Validate configuration
-export const validateEnvironment = () => {
-  // Check if API base URL is configured
-  if (!config.api.baseUrl) {
-    console.warn('API base URL is not configured. Please update config/environment.ts');
+export function validateEnvironment(): boolean {
+  const errors: string[] = [];
+
+  if (!config.openai.apiKey) {
+    errors.push('OpenAI API key is missing');
+  }
+
+  if (!config.google.visionApiKey) {
+    errors.push('Google Vision API key is missing');
+  }
+
+  if (!config.nutritionix.appId || !config.nutritionix.apiKey) {
+    errors.push('Nutritionix API credentials are missing');
+  }
+
+  if (!config.supabase.url || !config.supabase.anonKey) {
+    errors.push('Supabase configuration is missing');
+  }
+
+  if (errors.length > 0) {
+    console.warn('Environment validation warnings:', errors);
     return false;
   }
-  
-  console.log('Configuration validated successfully');
+
   return true;
-};
+}
+
+// Validate on module load
+validateEnvironment();

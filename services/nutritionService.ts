@@ -34,17 +34,18 @@ export class NutritionService {
 
   async getNutritionData(foodName: string): Promise<NutritionData | null> {
     try {
+      console.log('=== NutritionService.getNutritionData ===');
       console.log('Fetching nutrition data for:', foodName);
-      
+
       // Try the original food name first
       let nutritionData = await this.tryGetNutritionData(foodName);
-      
+
       // If that fails, try alternative search terms
       if (!nutritionData) {
         console.log('Original search failed, trying alternative terms...');
-        
+
         const alternatives = this.generateAlternativeSearchTerms(foodName);
-        
+
         for (const alternative of alternatives) {
           console.log('Trying alternative term:', alternative);
           nutritionData = await this.tryGetNutritionData(alternative);
@@ -54,24 +55,36 @@ export class NutritionService {
           }
         }
       }
-      
+
       if (!nutritionData) {
         console.log('No nutrition data found for any search term');
         // Try one more time with a more specific query
         const specificQuery = `1 ${foodName}`;
         console.log('Trying specific query:', specificQuery);
         nutritionData = await this.tryGetNutritionData(specificQuery);
-        
+
         if (!nutritionData) {
           console.log('Still no data found, using fallback');
-          return this.getFallbackNutritionData(foodName);
+          const fallbackData = this.getFallbackNutritionData(foodName);
+          console.log('Fallback data created:', fallbackData);
+          return fallbackData;
         }
       }
-      
+
+      console.log('Returning nutrition data:', nutritionData ? 'SUCCESS' : 'NULL');
       return nutritionData;
     } catch (error) {
+      console.error('=== Error in NutritionService.getNutritionData ===');
+      console.error('Error type:', error instanceof Error ? error.constructor.name : typeof error);
+      console.error('Error message:', error instanceof Error ? error.message : error);
       console.error('Error fetching nutrition data:', error);
-      throw new Error(`Failed to fetch nutrition information: ${error.message}`);
+      console.error('Stack:', error instanceof Error ? error.stack : 'No stack');
+
+      // Instead of throwing, return fallback data
+      console.log('Returning fallback data due to error...');
+      const fallbackData = this.getFallbackNutritionData(foodName);
+      console.log('Fallback data created:', fallbackData);
+      return fallbackData;
     }
   }
 

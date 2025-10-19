@@ -65,7 +65,7 @@ export class ImageUploadService {
       if (!hasPermission) return null;
 
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: [ImagePicker.MediaType.Images],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
@@ -96,7 +96,7 @@ export class ImageUploadService {
       if (!hasPermission) return null;
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: [ImagePicker.MediaType.Images],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
@@ -127,7 +127,7 @@ export class ImageUploadService {
       if (!hasPermission) return null;
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: [ImagePicker.MediaType.Images],
         allowsEditing: true,
         aspect: [1, 1], // Square aspect ratio for profile pictures
         quality: 0.7,
@@ -181,7 +181,8 @@ export class ImageUploadService {
       }
     } catch (error) {
       console.error('Error converting image to base64:', error);
-      throw new Error(`Failed to convert image: ${error.message}`);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      throw new Error(`Failed to convert image: ${errorMessage}`);
     }
   }
 
@@ -226,7 +227,7 @@ export class ImageUploadService {
   async compressImage(imageUri: string, quality: number = 0.8): Promise<string> {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: [ImagePicker.MediaType.Images],
         allowsEditing: true,
         aspect: [4, 3],
         quality: quality,

@@ -2,6 +2,7 @@
 import { API_KEYS } from '@/config/apiKeys';
 import { createClient } from '@supabase/supabase-js';
 import { NutritionData } from './nutritionService';
+import { streakService } from './streakService';
 
 // Database types matching the SQL schema
 export interface User {
@@ -147,7 +148,7 @@ class SupabaseService {
     }
   }
 
-  // Save nutrition entry (meal + meal items)
+  // Save nutrition entry (meal + meal items) and update streak
   async saveNutritionEntry(
     foodName: string,
     nutritionData: NutritionData,
@@ -212,6 +213,15 @@ class SupabaseService {
         throw new Error('Failed to save meal item');
       }
 
+      // Update streak when meal is successfully saved
+      try {
+        await streakService.updateStreak(this.currentUserId);
+        console.log('Streak updated for meal logging');
+      } catch (streakError) {
+        console.error('Error updating streak:', streakError);
+        // Don't throw here as the meal was already saved successfully
+      }
+
       return meal.id;
     } catch (error) {
       console.error('Error saving nutrition entry:', error);
@@ -268,6 +278,11 @@ class SupabaseService {
       console.error('Error fetching nutrition history:', error);
       throw new Error('Failed to fetch nutrition history');
     }
+  }
+
+  // Get current user ID for external services
+  getCurrentUserId(): string | null {
+    return this.currentUserId;
   }
 
   // Get user statistics

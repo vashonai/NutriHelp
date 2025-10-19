@@ -32,7 +32,7 @@ export default function MacroProgressBar({
             </View>
 
             <View style={styles.progressContainer}>
-                <View style={[styles.progressBar, { backgroundColor: '#E5E5E5' }]}>
+                <View style={[styles.progressBar, { backgroundColor: '#E9ECEF' }]}>
                     <View
                         style={[
                             styles.progressFill,
@@ -72,11 +72,11 @@ const styles = StyleSheet.create({
     label: {
         fontSize: 16,
         fontWeight: '600',
-        color: '#1a1a1a',
+        color: '#212529',
     },
     remaining: {
         fontSize: 14,
-        color: '#666666',
+        color: '#6C757D',
         fontWeight: '500',
     },
     progressContainer: {
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     },
     progressText: {
         fontSize: 12,
-        color: '#666666',
+        color: '#6C757D',
         fontWeight: '500',
         minWidth: 60,
         textAlign: 'right',

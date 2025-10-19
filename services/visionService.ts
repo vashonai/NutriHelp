@@ -11,6 +11,12 @@ export interface FoodDetection {
     width: number;
     height: number;
   };
+  nutritionEstimate?: {
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+  };
 }
 
 export class VisionService {
@@ -23,7 +29,8 @@ export class VisionService {
 
   async detectFood(imageUri: string): Promise<FoodDetection[]> {
     try {
-      console.log('Starting food detection for image:', imageUri);
+      console.log('=== VisionService.detectFood ===');
+      console.log('Starting food detection for image:', imageUri.substring(0, 100));
 
       let base64Image: string;
 
@@ -39,6 +46,7 @@ export class VisionService {
         console.log('Image copied to permanent location:', permanentUri);
 
         // Convert image to base64
+        console.log('Converting image to base64...');
         base64Image = await this.convertImageToBase64(permanentUri);
         console.log('Image converted to base64, length:', base64Image.length);
       }
@@ -64,6 +72,7 @@ export class VisionService {
       };
 
       console.log('Sending request to Google Vision API...');
+      console.log('API URL:', `${this.baseUrl}?key=${this.apiKey.substring(0, 10)}...`);
       const response = await fetch(`${this.baseUrl}?key=${this.apiKey}`, {
         method: 'POST',
         headers: {
@@ -72,6 +81,9 @@ export class VisionService {
         body: JSON.stringify(requestBody),
       });
 
+      console.log('Response status:', response.status);
+      console.log('Response ok:', response.ok);
+
       if (!response.ok) {
         const errorText = await response.text();
         console.error('Vision API error response:', errorText);
@@ -79,15 +91,22 @@ export class VisionService {
       }
 
       const data = await response.json();
-      console.log('Vision API response received:', JSON.stringify(data, null, 2));
+      console.log('Vision API response received');
+      console.log('Response data:', JSON.stringify(data, null, 2));
 
       const detections = this.parseFoodDetections(data);
-      console.log('Parsed detections:', detections);
+      console.log('Parsed detections count:', detections.length);
+      console.log('Parsed detections:', JSON.stringify(detections, null, 2));
 
       return detections;
     } catch (error) {
+      console.error('=== Error in VisionService.detectFood ===');
+      console.error('Error type:', error instanceof Error ? error.constructor.name : typeof error);
+      console.error('Error message:', error instanceof Error ? error.message : error);
       console.error('Error detecting food:', error);
-      throw new Error(`Failed to analyze food image: ${error.message}`);
+      console.error('Stack:', error instanceof Error ? error.stack : 'No stack');
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      throw new Error(`Failed to analyze food image: ${errorMessage}`);
     }
   }
 
@@ -103,34 +122,41 @@ export class VisionService {
         return tempUri;
       }
 
-      // Create permanent path with better Android handling
+      // Create permanent path with better cross-platform handling
       const fileName = `food_${Date.now()}.jpg`;
       let permanentPath: string;
 
-      if (Platform.OS === 'android') {
-        // Use cache directory for Android
-        permanentPath = `${FileSystem.cacheDirectory}${fileName}`;
-      } else {
-        // Use document directory for iOS
-        permanentPath = `${FileSystem.documentDirectory}${fileName}`;
+      // Use cache directory for both platforms for better reliability
+      const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+      if (!baseDir) {
+        console.log('No suitable directory found, using original URI');
+        return tempUri;
       }
 
+      permanentPath = `${baseDir}${fileName}`;
       console.log('Copying to permanent location:', permanentPath);
 
-      // Copy the file
-      await FileSystem.copyAsync({
-        from: tempUri,
-        to: permanentPath,
-      });
+      // Copy the file with error handling
+      try {
+        await FileSystem.copyAsync({
+          from: tempUri,
+          to: permanentPath,
+        });
 
-      // Verify the copy
-      const destInfo = await FileSystem.getInfoAsync(permanentPath);
-      if (!destInfo.exists) {
-        throw new Error('Copy operation failed');
+        // Verify the copy
+        const destInfo = await FileSystem.getInfoAsync(permanentPath);
+        if (!destInfo.exists) {
+          throw new Error('Copy operation failed - destination file does not exist');
+        }
+
+        console.log('Image successfully copied to permanent location');
+        return permanentPath;
+      } catch (copyError) {
+        console.error('Copy operation failed:', copyError);
+        // Try alternative approach - just return the original URI
+        console.log('Using original URI as fallback');
+        return tempUri;
       }
-
-      console.log('Image successfully copied to permanent location');
-      return permanentPath;
     } catch (error) {
       console.error('Error copying image:', error);
       console.log('Using original URI as fallback');
@@ -142,68 +168,81 @@ export class VisionService {
     try {
       console.log('Converting image to base64:', imageUri);
 
-      // For React Native, we need to read the file directly
-      if (imageUri.startsWith('file://')) {
-        // Remove the file:// prefix
-        const filePath = imageUri.replace('file://', '');
-        console.log('Reading local file:', filePath);
-
-        // Use React Native's file system to read the file
-        // Check if file exists
-        const fileInfo = await FileSystem.getInfoAsync(filePath);
-        if (!fileInfo.exists) {
-          throw new Error(`File does not exist: ${filePath}`);
-        }
-
-        const base64 = await FileSystem.readAsStringAsync(filePath, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-
-        console.log('Successfully read file as base64, length:', base64.length);
-        return base64;
-      } else if (!imageUri.startsWith('file://') && !imageUri.startsWith('http')) {
-        // Handle paths without file:// prefix (like documentDirectory paths)
-        console.log('Reading file without file:// prefix:', imageUri);
-
-        // Check if file exists
-        const fileInfo = await FileSystem.getInfoAsync(imageUri);
-        if (!fileInfo.exists) {
-          throw new Error(`File does not exist: ${imageUri}`);
-        }
-
-        const base64 = await FileSystem.readAsStringAsync(imageUri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-
-        console.log('Successfully read file as base64, length:', base64.length);
-        return base64;
-      } else if (imageUri.startsWith('data:')) {
-        // Handle data URLs (base64 encoded images)
+      // Handle data URLs (base64 encoded images) - most common case
+      if (imageUri.startsWith('data:')) {
         console.log('Processing data URL');
         const base64Data = imageUri.split(',')[1];
+        if (!base64Data) {
+          throw new Error('Invalid data URL format');
+        }
         console.log('Extracted base64 data, length:', base64Data.length);
         return base64Data;
-      } else {
-        // Handle web URLs (for testing)
-        console.log('Fetching web URL:', imageUri);
-        const response = await fetch(imageUri);
-        const blob = await response.blob();
-
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const base64 = reader.result as string;
-            // Remove data:image/jpeg;base64, prefix
-            const base64Data = base64.split(',')[1];
-            resolve(base64Data);
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
       }
+
+      // Handle file URIs
+      if (imageUri.startsWith('file://')) {
+        const filePath = imageUri.replace('file://', '');
+        console.log('Reading local file:', filePath);
+        return await this.readFileAsBase64(filePath);
+      }
+
+      // Handle paths without file:// prefix (like documentDirectory paths)
+      if (!imageUri.startsWith('http')) {
+        console.log('Reading file without file:// prefix:', imageUri);
+        return await this.readFileAsBase64(imageUri);
+      }
+
+      // Handle web URLs (for testing)
+      console.log('Fetching web URL:', imageUri);
+      const response = await fetch(imageUri);
+      if (!response.ok) {
+        throw new Error(`HTTP error: ${response.status}`);
+      }
+      const blob = await response.blob();
+
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64 = reader.result as string;
+          // Remove data:image/jpeg;base64, prefix
+          const base64Data = base64.split(',')[1];
+          if (!base64Data) {
+            reject(new Error('Failed to extract base64 data from blob'));
+            return;
+          }
+          resolve(base64Data);
+        };
+        reader.onerror = () => reject(new Error('Failed to read blob as data URL'));
+        reader.readAsDataURL(blob);
+      });
     } catch (error) {
       console.error('Error converting image to base64:', error);
-      throw new Error(`Failed to process image: ${error.message}`);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      throw new Error(`Failed to process image: ${errorMessage}`);
+    }
+  }
+
+  private async readFileAsBase64(filePath: string): Promise<string> {
+    try {
+      // Check if file exists
+      const fileInfo = await FileSystem.getInfoAsync(filePath);
+      if (!fileInfo.exists) {
+        throw new Error(`File does not exist: ${filePath}`);
+      }
+
+      const base64 = await FileSystem.readAsStringAsync(filePath, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+
+      if (!base64 || base64.length === 0) {
+        throw new Error('File is empty or could not be read');
+      }
+
+      console.log('Successfully read file as base64, length:', base64.length);
+      return base64;
+    } catch (error) {
+      console.error('Error reading file as base64:', error);
+      throw error;
     }
   }
 

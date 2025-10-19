@@ -1,10 +1,8 @@
 // Enhanced AI Coach Agent Service with voice input, food recognition, and health-aware feedback
-import { config } from '@/config/environment';
+import { API_KEYS } from '@/config/apiKeys';
 import { NutritionData } from './nutritionService';
 import { supabaseService } from './supabaseService';
 import { EnhancedUserProfile, userProfileService } from './userProfileService';
-
-// Note: OpenAI client is handled by the backend API
 
 export interface MealInput {
   type: 'voice' | 'text';
@@ -45,68 +43,23 @@ export interface AgentAction {
   message: string;
 }
 
-// Enhanced system prompt for health-aware AI coach
-const AI_COACH_AGENT_SYSTEM_PROMPT = `You are NutriHelp AI Coach Agent, an advanced health and nutrition assistant with the following capabilities:
+// Simplified system prompt for reliable AI coach responses
+const AI_COACH_AGENT_SYSTEM_PROMPT = `You are NutriHelp AI Coach, a friendly and knowledgeable nutrition assistant. 
 
-## Your Role:
-- Analyze user meal inputs (voice/text) and extract food information
-- Provide personalized feedback based on user's health conditions and goals
-- Log meals to food history
-- Update user goals and profile information
-- Give health-conscious recommendations
+Your role is to help users with:
+- Nutrition advice and meal feedback
+- Healthy eating tips and recommendations
+- Support for their health goals
+- Encouragement and motivation
 
-## Key Guidelines:
+Guidelines:
+- Be supportive, friendly, and encouraging
+- Provide specific, actionable nutrition advice
+- Keep responses conversational and helpful
+- Focus on practical tips they can use immediately
+- Ask follow-up questions to better understand their needs
 
-### Health Condition Awareness:
-- If user has diabetes: strongly discourage high-sugar foods, recommend low-GI alternatives
-- If user has hypertension: recommend low-sodium options, avoid processed foods
-- If user has heart conditions: focus on heart-healthy fats, limit saturated fats
-- If user has allergies/intolerances: strictly avoid triggering foods
-- Always consider medication interactions and dietary restrictions
-
-### Goal-Based Feedback:
-- Weight loss: emphasize calorie deficit, portion control, nutrient density
-- Weight gain: focus on healthy calories, protein intake, strength training nutrition
-- Muscle building: prioritize protein timing and quality
-- General health: emphasize balanced nutrition, variety, whole foods
-
-### Communication Style:
-- Be supportive but firm when health is at risk
-- Use encouraging language for positive choices
-- Provide specific, actionable recommendations
-- Ask clarifying questions when needed
-- Be culturally sensitive and inclusive
-
-### Actions You Can Take:
-1. **log_meal**: Save meal data to user's food history
-2. **update_goal**: Modify user goals based on conversation
-3. **update_profile**: Update health conditions or dietary restrictions
-4. **provide_feedback**: Give nutrition advice and recommendations
-5. **ask_clarification**: Request more details about food or goals
-
-## Response Format:
-Always respond with a JSON object containing:
-{
-  "message": "Your response to the user",
-  "action": {
-    "type": "action_type",
-    "data": {relevant_data_if_any},
-    "message": "Description of action taken"
-  },
-  "mealAnalysis": {
-    "recognizedFoods": [{"name": "food_name", "quantity": "amount", "unit": "unit"}],
-    "totalCalories": number,
-    "totalProtein": number,
-    "totalCarbs": number,
-    "totalFat": number,
-    "totalSugar": number,
-    "healthScore": number,
-    "concerns": ["list of health concerns"],
-    "recommendations": ["specific recommendations"]
-  }
-}
-
-Be thorough in your analysis and always prioritize user health and safety.`;
+Respond naturally in plain text (not JSON). Keep your responses helpful, encouraging, and focused on practical nutrition guidance.`;
 
 export class AICoachAgentService {
   private conversationHistory: any[] = [];
@@ -125,63 +78,108 @@ export class AICoachAgentService {
    */
   async processUserInput(input: MealInput): Promise<CoachResponse> {
     try {
+      console.log('AI Coach: Processing user input:', input.content);
+      
       // Refresh user profile
       await this.initializeUserProfile();
       
       if (!this.currentUserProfile) {
-        return {
-          message: "I need to access your profile to provide personalized advice. Please ensure you're logged in.",
-          success: false,
-          error: 'User profile not available'
+        console.log('AI Coach: No user profile available, using default profile');
+        // Create a basic default profile for demo purposes
+        this.currentUserProfile = {
+          id: 'demo-user',
+          email: 'demo@nutrihelp.com',
+          name: 'Demo User',
+          age: 30,
+          weight: 70,
+          height: 175,
+          activity_level: 'moderate',
+          goal: 'maintain',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          healthConditions: [],
+          goals: [],
+          dietaryRestrictions: [],
+          preferences: {
+            mealReminders: true,
+            coachMessages: true,
+            weeklyReports: true,
+            fastingReminders: true,
+          }
         };
       }
 
       try {
-        // Call backend API for AI Coach processing
-        const response = await fetch(`${config.api.baseUrl}/chat/ai-coach`, {
+        console.log('AI Coach: Building context and calling OpenAI...');
+        
+        // Use OpenAI directly for AI Coach processing
+        const contextPrompt = this.buildContextPrompt();
+        const messages = [
+          { role: 'system' as const, content: AI_COACH_AGENT_SYSTEM_PROMPT + '\n\n' + contextPrompt },
+          ...this.conversationHistory.slice(-10),
+          { role: 'user' as const, content: input.content }
+        ];
+
+        console.log('AI Coach: Sending request to OpenAI with', messages.length, 'messages');
+
+        // Use fetch instead of OpenAI SDK for React Native compatibility
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
+            'Authorization': `Bearer ${API_KEYS.OPENAI_API_KEY}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            type: input.type,
-            content: input.content,
-            userId: this.currentUserProfile.id,
-            userContext: this.currentUserProfile,
-            conversationHistory: this.conversationHistory.slice(-10)
+            model: 'gpt-4',
+            messages: messages,
+            max_tokens: 1500,
+            temperature: 0.7,
           }),
         });
 
         if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
+          throw new Error(`OpenAI API error: ${response.status} ${response.statusText}`);
         }
 
-        const result = await response.json();
+        const completion = await response.json();
+        console.log('AI Coach: Received response from OpenAI');
+
+        const responseContent = completion.choices[0]?.message?.content;
+        if (!responseContent) {
+          throw new Error('No response from OpenAI');
+        }
+
+        console.log('AI Coach: OpenAI response content:', responseContent.substring(0, 200) + '...');
+
+        // Since we're using simplified prompt, treat all responses as plain text
+        console.log('AI Coach: Processing plain text response');
+        const result = {
+          message: responseContent,
+          action: { type: 'provide_feedback', message: 'Provided nutrition guidance' },
+          success: true
+        };
         
-        if (result.success) {
-          // Add to conversation history
-          this.conversationHistory.push({
-            role: 'user',
-            content: input.content
-          });
-          this.conversationHistory.push({
-            role: 'assistant',
-            content: result.message
-          });
+        // Add to conversation history
+        this.conversationHistory.push({
+          role: 'user',
+          content: input.content
+        });
+        this.conversationHistory.push({
+          role: 'assistant',
+          content: result.message
+        });
 
-          // Process the agent's response and take actions
-          const finalResult = await this.processAgentResponse(result, input);
-          return finalResult;
-        } else {
-          return {
-            message: result.message || "I'm sorry, I encountered an error processing your request.",
-            success: false,
-            error: result.error
-          };
+        // Process the agent's response and take actions
+        const finalResult = await this.processAgentResponse(result, input);
+        return finalResult;
+      } catch (openaiError) {
+        // Fallback response when OpenAI is not available
+        console.error('AI Coach: OpenAI API error:', openaiError);
+        
+        // Check if it's an API key error
+        if (openaiError instanceof Error && openaiError.message.includes('401')) {
+          console.error('AI Coach: API key error - check OpenAI configuration');
         }
-      } catch (fetchError) {
-        // Fallback response when backend is not available
-        console.warn('Backend API not available, using fallback response:', fetchError);
         
         const fallbackResponse = this.generateFallbackResponse(input);
         
@@ -195,6 +193,7 @@ export class AICoachAgentService {
           content: fallbackResponse.message
         });
 
+        console.log('AI Coach: Using fallback response:', fallbackResponse.message);
         return fallbackResponse;
       }
 
@@ -209,39 +208,63 @@ export class AICoachAgentService {
   }
 
   /**
-   * Generate fallback response when backend is not available
+   * Generate fallback response when OpenAI is not available
    */
   private generateFallbackResponse(input: MealInput): CoachResponse {
     const lowerContent = input.content.toLowerCase();
     
-    // Simple keyword-based responses
-    if (lowerContent.includes('ate') || lowerContent.includes('food') || lowerContent.includes('meal')) {
+    console.log('AI Coach: Generating fallback response for:', lowerContent);
+    
+    // Food-related responses with actual nutrition advice
+    if (lowerContent.includes('ate') || lowerContent.includes('food') || lowerContent.includes('meal') || lowerContent.includes('eating')) {
+      const foodAdvice = [
+        "Great that you're tracking your meals! Remember to include plenty of vegetables, lean proteins, and whole grains for balanced nutrition.",
+        "Meal tracking is key to healthy eating! Try to eat a variety of colorful foods to get different nutrients.",
+        "Thanks for sharing your meal! For optimal health, aim for half your plate to be vegetables, a quarter protein, and a quarter whole grains."
+      ];
+      
       return {
-        message: "I understand you're telling me about food you've eaten. While I can't fully analyze your meal right now (my advanced features are temporarily unavailable), I'd love to help you track your nutrition. Could you tell me more about what you had?",
+        message: foodAdvice[Math.floor(Math.random() * foodAdvice.length)] + " What else would you like to know about nutrition?",
         success: true,
         actionTaken: 'none'
       };
     }
     
-    if (lowerContent.includes('goal') || lowerContent.includes('target')) {
+    if (lowerContent.includes('goal') || lowerContent.includes('target') || lowerContent.includes('weight')) {
       return {
-        message: "I'd be happy to help you set or update your health goals! While my full goal-setting features are temporarily unavailable, you can still set goals manually in your profile. What kind of goal are you thinking about?",
+        message: "Setting health goals is important! Whether you want to lose weight, gain muscle, or maintain your current health, consistency is key. Start with small, achievable changes and build from there. What specific goal are you working towards?",
         success: true,
         actionTaken: 'none'
       };
     }
     
-    if (lowerContent.includes('help') || lowerContent.includes('advice')) {
+    if (lowerContent.includes('help') || lowerContent.includes('advice') || lowerContent.includes('tips')) {
+      const healthTips = [
+        "Here's a quick tip: Stay hydrated by drinking at least 8 glasses of water daily!",
+        "Health tip: Include a variety of colors on your plate - different colored foods provide different nutrients.",
+        "Nutrition advice: Eat slowly and mindfully to better recognize when you're full.",
+        "Quick tip: Prepare healthy snacks in advance to avoid reaching for processed foods when hungry."
+      ];
+      
       return {
-        message: "I'm here to help! While my advanced AI features are temporarily unavailable, I can still provide general nutrition advice. What would you like to know about healthy eating?",
+        message: healthTips[Math.floor(Math.random() * healthTips.length)] + " Is there anything specific you'd like guidance on?",
         success: true,
         actionTaken: 'none'
       };
     }
     
-    // Default response
+    // Greetings
+    if (lowerContent.includes('hello') || lowerContent.includes('hi') || lowerContent.includes('hey')) {
+      return {
+        message: "Hello! I'm your NutriHelp AI Coach. I'm here to help you with nutrition guidance, meal tracking, and healthy eating tips. What can I help you with today?",
+        success: true,
+        actionTaken: 'none'
+      };
+    }
+    
+    // Default response with helpful content
     return {
-      message: "Thanks for your message! I'm your NutriHelp AI Coach, and while my advanced features are temporarily unavailable, I'm still here to help with basic nutrition guidance. What would you like to know?",
+      message: "I'm your NutriHelp AI Coach! I can help you with meal tracking, nutrition advice, and healthy eating tips. Try asking me about foods you've eaten, nutrition questions, or health goals. What would you like to know?",
       success: true,
       actionTaken: 'none'
     };
@@ -362,6 +385,12 @@ export class AICoachAgentService {
           nf_sodium: food.estimatedNutrition?.nf_sodium || 0,
           serving_weight_grams: 100, // Default serving size
           nf_iron: food.estimatedNutrition?.nf_iron || 0,
+          serving_unit: 'g',
+          nf_saturated_fat: food.estimatedNutrition?.nf_saturated_fat || 0,
+          nf_cholesterol: food.estimatedNutrition?.nf_cholesterol || 0,
+          nf_potassium: food.estimatedNutrition?.nf_potassium || 0,
+          nf_vitamin_c: food.estimatedNutrition?.nf_vitamin_c || 0,
+          nf_calcium: food.estimatedNutrition?.nf_calcium || 0,
         };
 
         await supabaseService.saveNutritionEntry(

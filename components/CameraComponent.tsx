@@ -42,28 +42,35 @@ export default function CameraComponent({ onPhotoTaken, onClose }: CameraCompone
     if (cameraRef.current && !isCapturing) {
       try {
         setIsCapturing(true);
+        console.log('Taking picture...');
+        
         const photo = await cameraRef.current.takePictureAsync({
           quality: 0.8,
           base64: true, // Get base64 directly for Android compatibility
         });
 
-        if (photo?.uri) {
-          console.log('Photo taken, URI:', photo.uri);
+        console.log('Photo taken successfully');
+        console.log('Photo URI:', photo?.uri);
+        console.log('Photo has base64:', !!photo?.base64);
 
+        if (photo?.uri) {
           if (photo.base64) {
-            // Use base64 data URL for Android compatibility
+            // Use base64 data URL for better compatibility
             const dataUrl = `data:image/jpeg;base64,${photo.base64}`;
-            console.log('Using base64 data URL for Android compatibility');
+            console.log('Using base64 data URL, length:', dataUrl.length);
             onPhotoTaken(dataUrl);
           } else {
             // Fallback to URI
             console.log('No base64 data, using URI fallback');
             onPhotoTaken(photo.uri);
           }
+        } else {
+          throw new Error('No photo URI returned from camera');
         }
       } catch (error) {
-        Alert.alert('Error', 'Failed to take picture. Please try again.');
         console.error('Error taking picture:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+        Alert.alert('Error', `Failed to take picture: ${errorMessage}. Please try again.`);
       } finally {
         setIsCapturing(false);
       }

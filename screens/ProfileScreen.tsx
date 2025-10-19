@@ -117,7 +117,7 @@ export default function ProfileScreen() {
                   <Ionicons
                     name={item.icon as any}
                     size={24}
-                    color={item.id === 'logout' ? '#FF3B30' : '#4ECDC4'}
+                    color={item.id === 'logout' ? '#FF3B30' : '#4DD0E1'}
                   />
                   <Text style={[
                     styles.menuItemText,
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 0,
     right: 0,
-    backgroundColor: '#4ECDC4',
+    backgroundColor: '#4DD0E1',
     borderRadius: 20,
     width: 36,
     height: 36,

@@ -25,7 +25,7 @@ export default function FoodSelection({ detectedFoods, onFoodSelect, onClose }: 
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         <ThemedText style={styles.subtitle}>
-          We detected multiple food items. Please select the one you'd like to analyze:
+          We detected multiple food items. Please select the one you&apos;d like to analyze:
         </ThemedText>
 
         <View style={styles.foodList}>
@@ -51,7 +51,7 @@ export default function FoodSelection({ detectedFoods, onFoodSelect, onClose }: 
         <ThemedView style={styles.note}>
           <Ionicons name="information-circle" size={20} color="#007AFF" />
           <ThemedText style={styles.noteText}>
-            If you don't see your food item, try taking another photo with better lighting or a clearer view.
+            If you don&apos;t see your food item, try taking another photo with better lighting or a clearer view.
           </ThemedText>
         </ThemedView>
       </ScrollView>

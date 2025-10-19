@@ -1,38 +1,45 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-    ActivityIndicator,
     Alert,
     SafeAreaView,
     ScrollView,
     StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import {
+    ActivityIndicator,
+    Avatar,
+    Button,
+    Card,
+    Chip,
+    Divider,
+    FAB,
+    IconButton,
+    ProgressBar,
+    Surface,
+    Text,
+    useTheme,
+} from 'react-native-paper';
 
-import AIAdviceDemo from '../components/AIAdviceDemo';
 import AICoachBubble from '../components/AICoachBubble';
-import APITestComponent from '../components/APITestComponent';
 import CameraComponent from '../components/CameraComponent';
 import CameraDebugComponent from '../components/CameraDebugComponent';
 import CircularProgress from '../components/CircularProgress';
 import FoodSelection from '../components/FoodSelection';
 import MacroProgressBar from '../components/MacroProgressBar';
 import NutritionDisplay from '../components/NutritionDisplay';
-import SuggestionCard from '../components/SuggestionCard';
-import TestCameraFlow from '../components/TestCameraFlow';
 import { API_KEYS } from '../config/apiKeys';
 import { AICoachAdvice, aiCoachService } from '../services/aiCoachService';
 import { imageUploadService } from '../services/imageUploadService';
 import { NutritionData, NutritionService } from '../services/nutritionService';
 import { supabaseService } from '../services/supabaseService';
 import { FoodDetection, VisionService } from '../services/visionService';
+import { openaiVisionService, OpenAIFoodDetection } from '../services/openaiVisionService';
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const theme = useTheme();
 
   // Camera and nutrition analysis state
   const [showCamera, setShowCamera] = useState(false);
@@ -42,16 +49,57 @@ export default function DashboardScreen() {
   const [selectedFood, setSelectedFood] = useState<FoodDetection | null>(null);
   const [nutritionData, setNutritionData] = useState<NutritionData | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [showTestFlow, setShowTestFlow] = useState(false);
-  const [showAIDemo, setShowAIDemo] = useState(false);
-  const [showAPITest, setShowAPITest] = useState(false);
   const [showCameraDebug, setShowCameraDebug] = useState(false);
-  const [aiAdvice, setAiAdvice] = useState<AICoachAdvice | null>(null);
   const [showAICoach, setShowAICoach] = useState(true);
+  const [aiAdvice, setAiAdvice] = useState<AICoachAdvice | null>(null);
 
   // Services
   const visionService = new VisionService(API_KEYS.GOOGLE_VISION_API_KEY);
   const nutritionService = new NutritionService(API_KEYS.NUTRITIONIX_APP_ID, API_KEYS.NUTRITIONIX_API_KEY);
+
+  // State for AI provider selection
+  const [useOpenAIVision, setUseOpenAIVision] = useState(false); // Default to Google Vision for reliability
+
+  // State synchronization to fix React 18 batching issues
+  useEffect(() => {
+    console.log('==========================================');
+    console.log('STATE CHANGE - showNutrition:', showNutrition);
+    console.log('Current nutritionData:', nutritionData ? 'SET' : 'NULL');
+    console.log('Should render NutritionDisplay?', showNutrition && nutritionData ? 'YES' : 'NO');
+    console.log('==========================================');
+    
+    // Ensure showNutrition is true when nutritionData is available
+    if (nutritionData && !showNutrition) {
+      console.log('Auto-setting showNutrition to true because nutritionData is available');
+      setShowNutrition(true);
+    }
+  }, [showNutrition, nutritionData]);
+
+  useEffect(() => {
+    console.log('==========================================');
+    console.log('STATE CHANGE - nutritionData:', nutritionData ? 'SET' : 'NULL', nutritionData?.food_name);
+    console.log('Current showNutrition:', showNutrition);
+    console.log('Should render NutritionDisplay?', showNutrition && nutritionData ? 'YES' : 'NO');
+    console.log('==========================================');
+    
+    // Ensure showNutrition is false when nutritionData is null
+    if (!nutritionData && showNutrition) {
+      console.log('Auto-setting showNutrition to false because nutritionData is null');
+      setShowNutrition(false);
+    }
+  }, [nutritionData, showNutrition]);
+
+  useEffect(() => {
+    console.log('STATE CHANGE - isProcessing:', isProcessing);
+  }, [isProcessing]);
+
+  useEffect(() => {
+    console.log('STATE CHANGE - showCamera:', showCamera);
+  }, [showCamera]);
+
+  useEffect(() => {
+    console.log('STATE CHANGE - showFoodSelection:', showFoodSelection);
+  }, [showFoodSelection]);
 
   // Mock data for demonstration
   const calorieData = {
@@ -61,53 +109,119 @@ export default function DashboardScreen() {
   };
 
   const macroData = [
-    { label: 'Carbs', current: 80, target: 200, unit: 'g', color: '#FF6B6B', icon: '🍞' },
+    { label: 'Carbs', current: 80, target: 200, unit: 'g', color: '#6C757D', icon: '🍞' },
     { label: 'Protein', current: 80, target: 200, unit: 'g', color: '#4ECDC4', icon: '🥩' },
-    { label: 'Fats', current: 80, target: 200, unit: 'g', color: '#45B7D1', icon: '🥑' },
+    { label: 'Fats', current: 80, target: 200, unit: 'g', color: '#6C757D', icon: '🥑' },
   ];
 
-  const suggestions = [
-    { icon: '🍽', title: 'Try these 3 simple low-carb recipes' },
-    { icon: '🏋', title: 'Here are some simple at-home core workouts!!' },
-  ];
-
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const currentDay = new Date().getDay(); // 0 = Sunday, 1 = Monday, etc.
-  const currentDayIndex = currentDay === 0 ? 6 : currentDay - 1; // Convert to Monday = 0
 
   // Camera and nutrition analysis handlers
   const handleTakePhoto = async (imageUri: string) => {
+    console.log('=== handleTakePhoto CALLED ===');
+    console.log('Image URI received:', imageUri.substring(0, 100) + '...');
+    console.log('Image URI length:', imageUri.length);
+    console.log('Image URI type:', typeof imageUri);
+
+    console.log('Setting showCamera to false...');
     setShowCamera(false);
+
+    console.log('Setting isProcessing to true...');
     setIsProcessing(true);
 
     try {
-      console.log('Processing image:', imageUri);
+      console.log('=== Starting Food Scan ===');
+      console.log('Processing image:', imageUri.substring(0, 100) + '...');
+      console.log('Using AI Provider:', useOpenAIVision ? 'OpenAI Vision' : 'Google Vision');
 
-      // Step 1: Detect food items using Google Vision API
-      const foods = await visionService.detectFood(imageUri);
+      let foods: FoodDetection[] = [];
+
+      if (useOpenAIVision) {
+        // Step 1A: Use OpenAI Vision API for enhanced food detection
+        console.log('Step 1: Detecting food with OpenAI Vision API (GPT-4 Vision)...');
+        try {
+          console.log('Calling openaiVisionService.detectFoodWithNutrition...');
+          const openaiDetections = await openaiVisionService.detectFoodWithNutrition(imageUri);
+          console.log('OpenAI Vision detection complete. Found', openaiDetections.length, 'food items');
+          console.log('OpenAI detections:', JSON.stringify(openaiDetections, null, 2));
+
+          // Convert OpenAI detections to standard format
+          foods = openaiDetections.map((item: OpenAIFoodDetection) => ({
+            food: item.food,
+            confidence: item.confidence,
+            // Store nutrition estimates for later use
+            nutritionEstimate: item.estimatedCalories ? {
+              calories: item.estimatedCalories,
+              protein: item.estimatedProtein || 0,
+              carbs: item.estimatedCarbs || 0,
+              fat: item.estimatedFat || 0,
+            } : undefined,
+          }));
+          console.log('Converted foods array:', JSON.stringify(foods, null, 2));
+        } catch (openaiError) {
+          console.error('OpenAI Vision failed with error:', openaiError);
+          console.error('Error type:', openaiError instanceof Error ? openaiError.constructor.name : typeof openaiError);
+          console.error('Error message:', openaiError instanceof Error ? openaiError.message : openaiError);
+          console.warn('Falling back to Google Vision...');
+          // Fallback to Google Vision
+          console.log('Calling visionService.detectFood...');
+          const googleFoods = await visionService.detectFood(imageUri);
+          console.log('Google Vision detections:', JSON.stringify(googleFoods, null, 2));
+          foods = googleFoods;
+        }
+      } else {
+        // Step 1B: Use Google Vision API
+        console.log('Step 1: Detecting food with Google Vision API...');
+        console.log('Calling visionService.detectFood...');
+        foods = await visionService.detectFood(imageUri);
+        console.log('Google Vision detections:', JSON.stringify(foods, null, 2));
+      }
+
+      console.log('Food detection complete. Found', foods.length, 'food items');
+      console.log('Foods array:', JSON.stringify(foods, null, 2));
 
       if (foods.length === 0) {
-        Alert.alert('No Food Detected', 'We couldn\'t identify any food items in this image. Please try taking another photo with better lighting.');
-        setIsProcessing(false);
+        console.log('No food detected in image');
+        console.log('Setting isProcessing to false...');
+        Alert.alert(
+          'No Food Detected',
+          'We couldn\'t identify any food items in this image. Please try taking another photo with better lighting.',
+          [{ text: 'OK', onPress: () => setIsProcessing(false) }]
+        );
         return;
       }
 
+      console.log('Detected foods:', foods.map(f => f.food).join(', '));
+
       if (foods.length === 1) {
         // If only one food detected, proceed directly
+        console.log('Single food detected, proceeding to nutrition analysis...');
+        console.log('Setting selectedFood to:', foods[0]);
         setSelectedFood(foods[0]);
+        console.log('Calling fetchNutritionData...');
         await fetchNutritionData(foods[0]);
+        console.log('fetchNutritionData completed');
       } else {
         // If multiple foods detected, show selection screen
+        console.log('Multiple foods detected, showing selection screen');
+        console.log('Setting detectedFoods to:', foods.length, 'items');
         setDetectedFoods(foods);
+        console.log('Setting showFoodSelection to true...');
         setShowFoodSelection(true);
+        console.log('Setting isProcessing to false...');
+        setIsProcessing(false);
       }
     } catch (error) {
-      console.error('Error processing image:', error);
+      console.error('=== Error During Food Scan ===');
+      console.error('Error type:', error instanceof Error ? error.constructor.name : typeof error);
+      console.error('Error message:', error instanceof Error ? error.message : error);
+      console.error('Error details:', error);
+      console.error('Stack trace:', error instanceof Error ? error.stack : 'No stack trace');
 
       // Provide more specific error messages
       let errorMessage = 'Failed to analyze the image. Please try again.';
 
       if (error instanceof Error) {
+        console.error('Error message:', error.message);
         if (error.message.includes('File does not exist')) {
           errorMessage = 'Image file was not found. Please try taking the photo again.';
         } else if (error.message.includes('Vision API error')) {
@@ -117,43 +231,155 @@ export default function DashboardScreen() {
         }
       }
 
-      Alert.alert('Error', errorMessage);
-    } finally {
+      console.log('Setting isProcessing to false due to error...');
       setIsProcessing(false);
+
+      Alert.alert('Scan Error', errorMessage, [
+        { text: 'OK' }
+      ]);
     }
   };
 
   const handleFoodSelect = async (food: FoodDetection) => {
+    console.log('=== handleFoodSelect CALLED ===');
+    console.log('Selected food:', food.food);
+    console.log('Setting showFoodSelection to false...');
     setShowFoodSelection(false);
+    console.log('Setting selectedFood to:', food);
     setSelectedFood(food);
+    console.log('Calling fetchNutritionData...');
     await fetchNutritionData(food);
+    console.log('fetchNutritionData completed');
   };
 
   const fetchNutritionData = async (food: FoodDetection) => {
-    setIsProcessing(true);
+    console.log('=== Fetching Nutrition Data ===');
+    console.log('Step 2: Getting nutrition data for:', food.food);
+    console.log('Current state - showNutrition:', showNutrition, 'nutritionData:', !!nutritionData);
 
     try {
+      console.log('Calling nutritionService.getNutritionData...');
       // Step 2: Get nutrition data using Nutritionix API
       const nutrition = await nutritionService.getNutritionData(food.food);
 
+      console.log('Nutrition service response received');
+      console.log('Nutrition is null?', nutrition === null);
+      console.log('Nutrition object:', JSON.stringify(nutrition, null, 2));
+
       if (!nutrition) {
-        Alert.alert('Nutrition Data Not Found', `We couldn't find nutritional information for "${food.food}". Please try a different food item.`);
+        console.error('CRITICAL: Nutrition service returned null - this should never happen with fallback!');
+        console.log('Attempting to use generic fallback...');
+
+        // Create a generic fallback if service fails
+        const fallbackNutrition: NutritionData = {
+          food_name: food.food,
+          serving_unit: 'serving',
+          serving_weight_grams: 100,
+          nf_calories: 150,
+          nf_total_fat: 5,
+          nf_saturated_fat: 1,
+          nf_cholesterol: 0,
+          nf_sodium: 200,
+          nf_total_carbohydrate: 25,
+          nf_dietary_fiber: 3,
+          nf_sugars: 5,
+          nf_protein: 8,
+          nf_potassium: 200,
+          nf_vitamin_c: 5,
+          nf_calcium: 50,
+          nf_iron: 1,
+        };
+
+        console.log('Using fallback nutrition data');
+        setNutritionData(fallbackNutrition);
+        setShowNutrition(true);
         setIsProcessing(false);
+
+        Alert.alert(
+          'Using Estimated Data',
+          `We couldn't find exact nutritional information for "${food.food}". Showing estimated values.`,
+          [{ text: 'OK' }]
+        );
         return;
       }
 
+      console.log('Nutrition data retrieved successfully!');
+      console.log('Food name:', nutrition.food_name);
+      console.log('Calories:', nutrition.nf_calories);
+      console.log('Protein:', nutrition.nf_protein, 'g');
+      console.log('Carbs:', nutrition.nf_total_carbohydrate, 'g');
+      console.log('Fat:', nutrition.nf_total_fat, 'g');
+
+      console.log('BEFORE setState - showNutrition:', showNutrition, 'nutritionData:', !!nutritionData);
+
+      // Update states with proper batching - set nutritionData first, then others
+      console.log('Setting nutritionData...');
       setNutritionData(nutrition);
-      setShowNutrition(true);
+
+      // Use setTimeout to ensure nutritionData is set before showNutrition
+      setTimeout(() => {
+        console.log('Setting showNutrition to true...');
+        setShowNutrition(true);
+        
+        console.log('Setting isProcessing to false...');
+        setIsProcessing(false);
+        
+        console.log('AFTER setState calls - nutrition should be ready');
+      }, 100);
+
+      console.log('AFTER setState calls (queued) - about to trigger re-render');
 
       // Generate AI coach advice based on the food analysis
-      const foodAnalysis = aiCoachService.analyzeFood(nutrition);
-      const advice = aiCoachService.generateAdvice(foodAnalysis);
-      setAiAdvice(advice);
+      try {
+        console.log('Generating AI coach advice...');
+        const foodAnalysis = aiCoachService.analyzeFood(nutrition);
+        const advice = aiCoachService.generateAdvice(foodAnalysis);
+        setAiAdvice(advice);
+        console.log('AI advice generated successfully');
+      } catch (adviceError) {
+        console.warn('Error generating AI advice:', adviceError);
+        // Continue even if advice fails
+      }
+
+      console.log('=== Nutrition Display Ready ===');
+      console.log('Final state should be - showNutrition: true, nutritionData: SET');
     } catch (error) {
-      console.error('Error fetching nutrition data:', error);
-      Alert.alert('Error', 'Failed to fetch nutrition information. Please try again.');
-    } finally {
+      console.error('=== Error Fetching Nutrition Data ===');
+      console.error('Error type:', error instanceof Error ? error.constructor.name : typeof error);
+      console.error('Error message:', error instanceof Error ? error.message : error);
+      console.error('Full error:', error);
+      console.error('Stack trace:', error instanceof Error ? error.stack : 'No stack trace');
+
+      // Even on error, try to show something
+      const errorFallbackNutrition: NutritionData = {
+        food_name: food.food,
+        serving_unit: 'serving',
+        serving_weight_grams: 100,
+        nf_calories: 150,
+        nf_total_fat: 5,
+        nf_saturated_fat: 1,
+        nf_cholesterol: 0,
+        nf_sodium: 200,
+        nf_total_carbohydrate: 25,
+        nf_dietary_fiber: 3,
+        nf_sugars: 5,
+        nf_protein: 8,
+        nf_potassium: 200,
+        nf_vitamin_c: 5,
+        nf_calcium: 50,
+        nf_iron: 1,
+      };
+
+      console.log('Setting error fallback nutrition data...');
+      setNutritionData(errorFallbackNutrition);
+      setShowNutrition(true);
       setIsProcessing(false);
+
+      Alert.alert(
+        'Using Estimated Data',
+        `An error occurred while fetching nutrition data for "${food.food}". Showing estimated values.`,
+        [{ text: 'OK' }]
+      );
     }
   };
 
@@ -236,162 +462,273 @@ export default function DashboardScreen() {
 
 
   // Render camera, food selection, nutrition display, or test flow if active
+  console.log('=== RENDER DECISION POINT ===');
+  console.log('showCamera:', showCamera);
+  console.log('showFoodSelection:', showFoodSelection);
+  console.log('showNutrition:', showNutrition);
+  console.log('nutritionData:', nutritionData ? 'EXISTS' : 'NULL');
+  console.log('showCameraDebug:', showCameraDebug);
+  console.log('isProcessing:', isProcessing);
+
+  // Define shouldShowNutrition with proper validation
+  const shouldShowNutrition = showNutrition && nutritionData && !isProcessing;
+  console.log('shouldShowNutrition:', shouldShowNutrition);
+
   if (showCamera) {
+    console.log('>>> RENDERING: CameraComponent');
     return <CameraComponent onPhotoTaken={handleTakePhoto} onClose={() => setShowCamera(false)} />;
   }
 
   if (showFoodSelection) {
+    console.log('>>> RENDERING: FoodSelection with', detectedFoods.length, 'foods');
     return <FoodSelection detectedFoods={detectedFoods} onFoodSelect={handleFoodSelect} onClose={handleCloseFoodSelection} />;
   }
 
-  if (showNutrition && nutritionData) {
+  if (shouldShowNutrition) {
+    console.log('>>> RENDERING: NutritionDisplay for', nutritionData.food_name);
     return <NutritionDisplay nutritionData={nutritionData} onClose={handleCloseNutrition} onSave={handleSaveNutrition} />;
   }
 
-  if (showTestFlow) {
-    return <TestCameraFlow onClose={() => setShowTestFlow(false)} />;
-  }
-
-  if (showAIDemo) {
-    return <AIAdviceDemo onClose={() => setShowAIDemo(false)} />;
-  }
-
-  if (showAPITest) {
-    return <APITestComponent />;
-  }
-
   if (showCameraDebug) {
+    console.log('>>> RENDERING: CameraDebugComponent');
     return <CameraDebugComponent onClose={() => setShowCameraDebug(false)} />;
   }
 
+  console.log('>>> RENDERING: Dashboard Main View');
+  console.log('Why not showing nutrition? showNutrition =', showNutrition, ', nutritionData =', !!nutritionData, ', isProcessing =', isProcessing);
+
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8F8F8" />
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <Ionicons name="calendar" size={20} color="#4ECDC4" />
-              <Text style={styles.title}>Dashboard</Text>
-            </View>
-            <View style={styles.headerRight}>
-              <TouchableOpacity
-                style={styles.debugButton}
-                onPress={() => setShowCameraDebug(true)}
-              >
-                <Ionicons name="bug" size={16} color="#4ECDC4" />
-              </TouchableOpacity>
-            </View>
-          </View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
 
-          {/* Day Selector */}
-          <View style={styles.daySelector}>
-            {days.map((day, index) => (
-              <TouchableOpacity
-                key={day}
-                style={[
-                  styles.dayButton,
-                  index === currentDayIndex && styles.activeDayButton,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dayText,
-                    index === currentDayIndex && styles.activeDayText,
-                  ]}
-                >
-                  {day}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* Main Circular Calorie Tracker */}
-          <View style={styles.calorieSection}>
-            <View style={styles.calorieTracker}>
-              <CircularProgress
-                size={200}
-                strokeWidth={12}
-                progress={calorieData.consumed / calorieData.target}
-                color="#4ECDC4"
-                backgroundColor="#E5E5E5"
-              >
-                <Text style={styles.calorieNumber}>{calorieData.remaining.toLocaleString()}</Text>
-                <Text style={styles.calorieLabel}>CALS LEFT</Text>
-              </CircularProgress>
-
-              {/* Water and Steps Icons */}
-              <View style={styles.sideIcons}>
-                <View style={styles.sideIcon}>
-                  <Ionicons name="water" size={24} color="#4ECDC4" />
-                  <Text style={styles.sideIconText}>Water</Text>
-                </View>
-                <View style={styles.sideIcon}>
-                  <Ionicons name="walk" size={24} color="#4ECDC4" />
-                  <Text style={styles.sideIconText}>Steps</Text>
-                </View>
-              </View>
-            </View>
-          </View>
-
-          {/* Macro Nutrient Bars */}
-          <View style={styles.macroSection}>
-            <Text style={styles.sectionTitle}>Macro Nutrients</Text>
-            <View style={styles.macroContainer}>
-              {macroData.map((macro, index) => (
-                <MacroProgressBar
-                  key={index}
-                  label={macro.label}
-                  current={macro.current}
-                  target={macro.target}
-                  unit={macro.unit}
-                  color={macro.color}
-                  icon={macro.icon}
-                />
-              ))}
-            </View>
-          </View>
-
-          {/* Notes Section */}
-          <View style={styles.notesSection}>
-            <View style={styles.notesHeader}>
-              <Ionicons name="document-text" size={16} color="#666666" />
-              <Text style={styles.notesTitle}>Notes</Text>
-            </View>
-            <TouchableOpacity style={styles.notesButton}>
-              <Text style={styles.notesPlaceholder}>Add your daily notes...</Text>
-              <Ionicons name="add" size={20} color="#4ECDC4" />
-            </TouchableOpacity>
-          </View>
-
-          {/* Suggestions Section */}
-          <View style={styles.suggestionsSection}>
-            <Text style={styles.sectionTitle}>Suggestions</Text>
-            {suggestions.map((suggestion, index) => (
-              <SuggestionCard
-                key={index}
-                icon={suggestion.icon}
-                title={suggestion.title}
-                onPress={() => console.log('Suggestion pressed:', suggestion.title)}
-              />
-            ))}
-          </View>
+      {/* Processing Overlay */}
+      {isProcessing && (
+        <View style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.7)',
+          zIndex: 1000,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}>
+          <Surface style={{ padding: 30, borderRadius: 20, alignItems: 'center' }} elevation={5}>
+            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <Text variant="titleMedium" style={{ marginTop: 20, color: theme.colors.onSurface }}>
+              Analyzing Food...
+            </Text>
+            <Text variant="bodyMedium" style={{ marginTop: 8, color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
+              Please wait while we scan and{'\n'}calculate nutrition information
+            </Text>
+          </Surface>
         </View>
+      )}
+
+      <ScrollView contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
+        {/* Header */}
+        <Surface style={{ margin: 16, padding: 20, borderRadius: 16 }} elevation={0}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Avatar.Icon size={32} icon="view-dashboard" style={{ backgroundColor: theme.colors.primaryContainer, marginRight: 8 }} />
+              <Text variant="headlineSmall" style={{ fontWeight: 'bold', color: theme.colors.onSurface }}>
+                Dashboard
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              {/* AI Provider Toggle */}
+              <Chip
+                selected={useOpenAIVision}
+                onPress={() => setUseOpenAIVision(!useOpenAIVision)}
+                mode="outlined"
+                icon={useOpenAIVision ? 'robot' : 'google'}
+                compact
+                style={{ backgroundColor: useOpenAIVision ? theme.colors.primaryContainer : theme.colors.surfaceVariant }}
+              >
+                {useOpenAIVision ? 'OpenAI' : 'Google'}
+              </Chip>
+              <IconButton
+                icon="bug"
+                size={20}
+                onPress={() => setShowCameraDebug(true)}
+                style={{ backgroundColor: theme.colors.surface }}
+              />
+            </View>
+          </View>
+        </Surface>
+
+        {/* Today's Focus */}
+        <Card style={{ margin: 16, marginTop: 0 }} mode="contained">
+          <Card.Content style={{ alignItems: 'center', paddingVertical: 24 }}>
+            <Text variant="headlineSmall" style={{ fontWeight: 'bold', marginBottom: 4 }}>
+              Today's Progress
+            </Text>
+            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            </Text>
+          </Card.Content>
+        </Card>
+
+        {/* Calorie Summary Cards */}
+        <View style={{ flexDirection: 'row', marginHorizontal: 16, gap: 8, marginBottom: 16 }}>
+          <Card style={{ flex: 1 }} mode="outlined">
+            <Card.Content style={{ alignItems: 'center', paddingVertical: 16 }}>
+              <Text variant="headlineMedium" style={{ fontWeight: 'bold', color: theme.colors.primary, marginBottom: 4 }}>
+                {calorieData.remaining.toLocaleString()}
+              </Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
+                CALS LEFT
+              </Text>
+            </Card.Content>
+          </Card>
+          <Card style={{ flex: 1 }} mode="outlined">
+            <Card.Content style={{ alignItems: 'center', paddingVertical: 16 }}>
+              <Text variant="headlineMedium" style={{ fontWeight: 'bold', color: theme.colors.secondary, marginBottom: 4 }}>
+                {calorieData.consumed}
+              </Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
+                CONSUMED
+              </Text>
+            </Card.Content>
+          </Card>
+        </View>
+
+        {/* Quick Tracker Pills */}
+        <View style={{ flexDirection: 'row', marginHorizontal: 16, gap: 8, marginBottom: 16 }}>
+          <Surface style={{ flex: 1, borderRadius: 20, padding: 12 }} elevation={1}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+              <Avatar.Icon size={32} icon="water" style={{ backgroundColor: theme.colors.primaryContainer, marginRight: 8 }} />
+              <Text variant="bodyMedium" style={{ fontWeight: '600' }}>Water</Text>
+            </View>
+          </Surface>
+          <Surface style={{ flex: 1, borderRadius: 20, padding: 12 }} elevation={1}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+              <Avatar.Icon size={32} icon="walk" style={{ backgroundColor: theme.colors.primaryContainer, marginRight: 8 }} />
+              <Text variant="bodyMedium" style={{ fontWeight: '600' }}>Steps</Text>
+            </View>
+          </Surface>
+        </View>
+
+        {/* Macro Nutrients */}
+        <Surface style={{ margin: 16, borderRadius: 16 }} elevation={1}>
+          <View style={{ padding: 20 }}>
+            <Text variant="titleLarge" style={{ fontWeight: '600', marginBottom: 16 }}>
+              Macro Nutrients
+            </Text>
+            {macroData.map((macro, index) => (
+              <View key={index} style={{ marginBottom: index < macroData.length - 1 ? 16 : 0 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 20, marginRight: 8 }}>{macro.icon}</Text>
+                    <Text variant="bodyLarge" style={{ fontWeight: '600' }}>{macro.label}</Text>
+                  </View>
+                  <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {macro.current}/{macro.target}{macro.unit}
+                  </Text>
+                </View>
+                <ProgressBar progress={macro.current / macro.target} color={macro.color} style={{ height: 8, borderRadius: 4 }} />
+              </View>
+            ))}
+          </View>
+        </Surface>
+
+        {/* Quick Actions */}
+        <Surface style={{ margin: 16, borderRadius: 16 }} elevation={1}>
+          <View style={{ padding: 20 }}>
+            <Text variant="titleLarge" style={{ fontWeight: '600', marginBottom: 16 }}>
+              Quick Actions
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <Card style={{ flex: 1 }} mode="outlined" onPress={() => setShowCamera(true)}>
+                <Card.Content style={{ alignItems: 'center', paddingVertical: 20 }}>
+                  <Avatar.Icon size={40} icon="camera" style={{ backgroundColor: theme.colors.primary, marginBottom: 8 }} />
+                  <Text variant="bodyMedium" style={{ fontWeight: '600', textAlign: 'center' }}>
+                    Scan Food
+                  </Text>
+                </Card.Content>
+              </Card>
+              <Card style={{ flex: 1 }} mode="outlined" onPress={() => router.push('/(tabs)/food-history')}>
+                <Card.Content style={{ alignItems: 'center', paddingVertical: 20 }}>
+                  <Avatar.Icon size={40} icon="history" style={{ backgroundColor: theme.colors.secondary, marginBottom: 8 }} />
+                  <Text variant="bodyMedium" style={{ fontWeight: '600', textAlign: 'center' }}>
+                    View History
+                  </Text>
+                </Card.Content>
+              </Card>
+            </View>
+          </View>
+        </Surface>
+
+        {/* Debug Panel */}
+        <Surface style={{ margin: 16, borderRadius: 16, backgroundColor: '#f0f0f0' }} elevation={1}>
+          <View style={{ padding: 16 }}>
+            <Text variant="titleSmall" style={{ fontWeight: '600', marginBottom: 12, color: '#333' }}>
+              Debug Info
+            </Text>
+            <View style={{ gap: 6 }}>
+              <Text variant="bodySmall" style={{ fontFamily: 'monospace', color: '#666' }}>
+                showCamera: {showCamera ? 'true' : 'false'}
+              </Text>
+              <Text variant="bodySmall" style={{ fontFamily: 'monospace', color: '#666' }}>
+                showFoodSelection: {showFoodSelection ? 'true' : 'false'}
+              </Text>
+              <Text variant="bodySmall" style={{ fontFamily: 'monospace', color: showNutrition ? '#22c55e' : '#ef4444', fontWeight: '600' }}>
+                showNutrition: {showNutrition ? 'true' : 'false'}
+              </Text>
+              <Text variant="bodySmall" style={{ fontFamily: 'monospace', color: nutritionData ? '#22c55e' : '#ef4444', fontWeight: '600' }}>
+                nutritionData: {nutritionData ? `SET (${nutritionData.food_name})` : 'NULL'}
+              </Text>
+              <Text variant="bodySmall" style={{ fontFamily: 'monospace', color: '#666' }}>
+                isProcessing: {isProcessing ? 'true' : 'false'}
+              </Text>
+              <Text variant="bodySmall" style={{ fontFamily: 'monospace', color: '#666' }}>
+                selectedFood: {selectedFood ? selectedFood.food : 'null'}
+              </Text>
+              <Text variant="bodySmall" style={{ fontFamily: 'monospace', color: '#666' }}>
+                detectedFoods: {detectedFoods.length} items
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+              {nutritionData && (
+                <Button
+                  mode="contained"
+                  onPress={() => {
+                    console.log('Manual trigger: setting showNutrition to true');
+                    setShowNutrition(true);
+                  }}
+                  style={{ flex: 1 }}
+                >
+                  Force Show Nutrition
+                </Button>
+              )}
+              <Button
+                mode="outlined"
+                onPress={handleTestImage}
+                style={{ flex: 1 }}
+              >
+                Test Sample Image
+              </Button>
+            </View>
+          </View>
+        </Surface>
       </ScrollView>
 
       {/* Floating Camera Button */}
-      <TouchableOpacity
-        style={styles.floatingCameraButton}
+      <FAB
+        icon={isProcessing ? undefined : "camera"}
+        label="Camera"
+        loading={isProcessing}
+        style={{
+          position: 'absolute',
+          margin: 16,
+          right: 0,
+          bottom: 0,
+          backgroundColor: theme.colors.primary,
+        }}
         onPress={() => setShowCamera(true)}
         disabled={isProcessing}
-      >
-        {isProcessing ? (
-          <ActivityIndicator color="#FFFFFF" size="small" />
-        ) : (
-          <Ionicons name="camera" size={24} color="#FFFFFF" />
-        )}
-      </TouchableOpacity>
+      />
 
       {/* AI Coach Bubble */}
       {showAICoach && <AICoachBubble onMealLogged={handleMealLogged} onGoalUpdated={handleGoalUpdated} />}
@@ -399,192 +736,3 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8F8F8',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 40,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginLeft: 8,
-  },
-  debugButton: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: '#ffffff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  daySelector: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 30,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  dayButton: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: 8,
-  },
-  activeDayButton: {
-    backgroundColor: '#4ECDC4',
-  },
-  dayText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666666',
-  },
-  activeDayText: {
-    color: '#ffffff',
-  },
-  calorieSection: {
-    alignItems: 'center',
-    marginBottom: 30,
-  },
-  calorieTracker: {
-    alignItems: 'center',
-    position: 'relative',
-  },
-  calorieNumber: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginBottom: 4,
-  },
-  calorieLabel: {
-    fontSize: 14,
-    color: '#666666',
-    fontWeight: '600',
-  },
-  sideIcons: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  sideIcon: {
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  sideIconText: {
-    fontSize: 12,
-    color: '#4ECDC4',
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  macroSection: {
-    marginBottom: 30,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginBottom: 16,
-  },
-  macroContainer: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  notesSection: {
-    marginBottom: 30,
-  },
-  notesHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  notesTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1a1a1a',
-    marginLeft: 8,
-  },
-  notesButton: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  notesPlaceholder: {
-    fontSize: 16,
-    color: '#999999',
-  },
-  suggestionsSection: {
-    marginBottom: 20,
-  },
-  floatingCameraButton: {
-    position: 'absolute',
-    bottom: 30,
-    right: 20,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#4ECDC4',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-});
